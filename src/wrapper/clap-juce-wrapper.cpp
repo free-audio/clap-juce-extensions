@@ -552,6 +552,10 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
             _host.timerSupportRegister(1000 / 50, &idleTimer);
         }
 #endif
+#if HAS_LINUX_FD
+        // fds juce opened before this instance existed never fire a change
+        fdCallbacksChanged();
+#endif
         defineAudioPorts();
 
         return true;
@@ -588,12 +592,16 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
     void fdCallbacksChanged() override
     {
         unregisterExtantFDs();
-        registeredFDs = juce::LinuxEventLoopInternal::getRegisteredFds();
-        if (_host.canUsePosixFdSupport())
+        // host extensions are unknown until init, which calls this again
+        if (!_host.canUsePosixFdSupport())
         {
-            for (auto &fd : registeredFDs)
+            return;
+        }
+        for (auto fd : juce::LinuxEventLoopInternal::getRegisteredFds())
+        {
+            if (_host.posixFdSupportRegister(fd, CLAP_POSIX_FD_READ))
             {
-                _host.posixFdSupportRegister(fd, CLAP_POSIX_FD_READ);
+                registeredFDs.push_back(fd);
             }
         }
     }
