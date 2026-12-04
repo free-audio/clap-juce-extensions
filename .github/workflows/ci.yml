@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  LINUX_DEPS: >-
+    libasound2-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev
+    libxinerama-dev libxrandr-dev libxrender-dev libfreetype6-dev libfontconfig1-dev
+    libglu1-mesa-dev libjack-jackd2-dev
+
+jobs:
+  cmake:
+    name: CMake / ${{ matrix.os }} / JUCE ${{ matrix.juce }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: &matrix
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        juce: [7.0.14-security, 8.0.17-security, 9.0.6]
+    env:
+      CLAP_PLUGIN: build/examples/GainPlugin/GainPlugin_artefacts/Release/CLAP/GainPlugin.clap
+    steps:
+      - &checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - &linux-deps
+        name: Install Linux deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DCLAP_JUCE_VERSION=${{ matrix.juce }} -DCLAP_EXAMPLES_TREAT_WARNINGS_AS_ERRORS=ON
+          cmake --build build --config Release --parallel 4 --target GainPlugin_CLAP
+
+      - &clap-info
+        name: Check with clap-info
+        run: |
+          git clone --recurse-submodules https://github.com/surge-synthesizer/clap-info
+          cmake -S clap-info -B clap-info/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build clap-info/build --config Release --parallel 4
+          bin=clap-info/build/clap-info
+          if [[ $RUNNER_OS == Windows ]]; then bin=clap-info/build/Release/clap-info; fi
+          $bin --version
+          $bin "$CLAP_PLUGIN"
+
+  projucer:
+    name: Projucer / ${{ matrix.os }} / JUCE ${{ matrix.juce }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: *matrix
+    env:
+      # where GainPlugin.jucer's module paths point
+      JUCE_DIR: build/_deps/juce-src
+      JUCER: examples/GainPlugin/GainPlugin.jucer
+      CLAP_PLUGIN: build-clap/examples/GainPlugin/GainPlugin_artefacts/Debug/MyGreatGainPlugin.clap
+    steps:
+      - *checkout
+      - *linux-deps
+
+      - name: Set up msbuild
+        if: runner.os == 'Windows'
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Get JUCE
+        run: git clone --depth 1 --branch ${{ matrix.juce }} https://github.com/juce-framework/JUCE $JUCE_DIR
+
+      - name: Build Projucer and the jucer plugin (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          make -C $JUCE_DIR/extras/Projucer/Builds/LinuxMakefile -j4
+          $JUCE_DIR/extras/Projucer/Builds/LinuxMakefile/build/Projucer --resave $JUCER --fix-missing-dependencies
+          make -C examples/GainPlugin/Builds/LinuxMakefile -j4
+
+      - name: Build Projucer and the jucer plugin (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          xcodebuild -quiet -jobs 4 -project $JUCE_DIR/extras/Projucer/Builds/MacOSX/Projucer.xcodeproj
+          $JUCE_DIR/extras/Projucer/Builds/MacOSX/build/Debug/Projucer.app/Contents/MacOS/Projucer --resave $JUCER --fix-missing-dependencies
+          xcodebuild -quiet -jobs 4 -project examples/GainPlugin/Builds/MacOSX/GainPlugin.xcodeproj
+
+      # the jucer only has a VS2019 exporter, so build it with the installed toolset
+      - name: Build Projucer and the jucer plugin (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          msbuild.exe -m:4 -v:minimal $JUCE_DIR/extras/Projucer/Builds/VisualStudio2022/Projucer.sln
+          $JUCE_DIR/extras/Projucer/Builds/VisualStudio2022/x64/Debug/App/Projucer.exe --resave $JUCER --fix-missing-dependencies
+          msbuild.exe -m:4 -v:minimal -p:PlatformToolset=v143 examples/GainPlugin/Builds/VisualStudio2019/GainPlugin.sln
+
+      - name: Build CLAP
+        run: |
+          cmake -B build-clap -DCMAKE_BUILD_TYPE=Debug -DCLAP_WRAP_PROJUCER_PLUGIN=ON -DCLAP_JUCE_VERSION=${{ matrix.juce }}
+          cmake --build build-clap --config Debug --target GainPlugin_CLAP
+
+      - *clap-info
