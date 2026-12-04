@@ -12,10 +12,13 @@ defaults:
     shell: bash
 
 env:
+  # juce 7's juceaide uses an api the macOS 15 sdk removes for newer targets
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+  # curl is for building Projucer
   LINUX_DEPS: >-
     libasound2-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev
     libxinerama-dev libxrandr-dev libxrender-dev libfreetype6-dev libfontconfig1-dev
-    libglu1-mesa-dev libjack-jackd2-dev
+    libglu1-mesa-dev libjack-jackd2-dev libcurl4-openssl-dev
 
 jobs:
   cmake:
