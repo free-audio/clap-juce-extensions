@@ -1432,6 +1432,10 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
         if (paramVariant.processorParam->isAutomatable())
             info->flags = info->flags | CLAP_PARAM_IS_AUTOMATABLE;
 
+        // Lets the host merge its own bypass with the processor's bypass parameter
+        if (paramVariant.processorParam == processor->getBypassParameter())
+            info->flags = info->flags | CLAP_PARAM_IS_BYPASS;
+
         if (paramVariant.processorParam->isBoolean())
         {
             // This condition used to say || paramVariant.processorParam->isDiscrete())
