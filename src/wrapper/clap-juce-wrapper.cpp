@@ -2184,7 +2184,15 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
             }
         }
 
-        void paint(juce::Graphics &g) override { g.fillAll(juce::Colours::red); }
+        void paint(juce::Graphics &g) override
+        {
+            // With OpenGL this background can flash briefly before the editor draws, so avoid red in release
+#if JUCE_DEBUG
+            g.fillAll(juce::Colours::red);
+#else
+            g.fillAll(juce::Colours::black);
+#endif
+        }
         void resized() override
         {
             if (editor != nullptr)
