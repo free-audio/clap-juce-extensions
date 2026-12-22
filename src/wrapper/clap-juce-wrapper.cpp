@@ -1500,7 +1500,7 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
     {
         auto pbi = paramPtrByClapID[paramId];
         *value = (double)getUnNormalisedParameterValue(
-            pbi, pbi.processorParam->getValueForText(display));
+            pbi, pbi.processorParam->getValueForText(juce::String::fromUTF8(display)));
         return true;
     }
 
