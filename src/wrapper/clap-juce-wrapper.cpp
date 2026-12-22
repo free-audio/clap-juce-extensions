@@ -1596,8 +1596,12 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
             return 0;
         }
 
-        return uint32_t(
-            juce::roundToIntAccurate((double)sampleRate() * processor->getTailLengthSeconds()));
+        const auto tailSamples = (double)sampleRate() * processor->getTailLengthSeconds();
+        if (!(tailSamples > 0.0))
+            return 0;
+        if (tailSamples >= (double)INT32_MAX) // clap/ext/tail.h: INT32_MAX or more is infinite
+            return (uint32_t)INT32_MAX;
+        return (uint32_t)juce::roundToIntAccurate(tailSamples);
     }
 
     bool implementsRender() const noexcept override { return true; }
