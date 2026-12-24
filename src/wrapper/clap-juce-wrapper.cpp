@@ -1812,6 +1812,9 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
                 juce::AudioBuffer<double> buffer(doubleBusses.data(), (int)totalChans,
                                                  numSamplesToProcess);
 
+                // As in JUCE's own wrappers: suspendProcessing() waits for a running block to end
+                const juce::ScopedLock callbackLock(processor->getCallbackLock());
+
                 if (processor->isSuspended())
                 {
                     buffer.clear();
@@ -1826,6 +1829,9 @@ class ClapJuceWrapper : public clap::helpers::Plugin<
             {
                 juce::AudioBuffer<float> buffer(busses.data(), (int)totalChans,
                                                 numSamplesToProcess);
+
+                // As in JUCE's own wrappers: suspendProcessing() waits for a running block to end
+                const juce::ScopedLock callbackLock(processor->getCallbackLock());
 
                 if (processor->isSuspended())
                 {
