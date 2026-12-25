@@ -338,6 +338,14 @@ struct clap_juce_audio_processor_capabilities
         return nullptr;
     }
 
+    /*
+     * The clap_host of this plugin instance, or nullptr when the plugin is not running as a CLAP.
+     * It is set from the processor's constructor on. Some host extensions take the host pointer
+     * as an argument, for example REAPER's clap_get_reaper_context(host, sel), which tells a
+     * plugin its track, take and project.
+     */
+    const clap_host *getClapHost() const noexcept { return clapHost; }
+
     const void *getExtension(const char *name)
     {
         if (clapHostStatic != nullptr)
@@ -361,6 +369,7 @@ struct clap_juce_audio_processor_capabilities
     std::function<void(uint32_t location_kind, const char *location, const char *load_key)>
         onPresetLoaded = nullptr;
     std::function<const void *(const char *)> extensionGet = nullptr;
+    const clap_host *clapHost{clapHostStatic};
 
     friend const clap_plugin *ClapAdapter::clap_create_plugin(const struct clap_plugin_factory *,
                                                               const clap_host *, const char *);
